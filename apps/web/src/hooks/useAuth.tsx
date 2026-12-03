@@ -29,7 +29,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
     const onUnauthorized = async (e: Event) => {
       if ((e as CustomEvent).detail === 'session_expired') toast.error('Sua sessão expirou. Entre novamente.');
-      await supabase.auth.signOut();
+      // local evita POST /logout (403 com publishable key / sessão já inválida)
+      await supabase.auth.signOut({ scope: 'local' });
     };
     window.addEventListener('kidoo:unauthorized', onUnauthorized);
     return () => {
