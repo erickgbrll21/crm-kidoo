@@ -8,7 +8,10 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-key-for-tests-only';
 process.env.WEBHOOK_SECRET = 'test-webhook-secret-0123456789';
 process.env.ENABLE_SCHEDULER = 'false';
 
-vi.mock('../src/config/supabase.js', async () => ({ db: (await import('./fake-instance.js')).fake.db }));
+vi.mock('../src/config/supabase.js', async () => {
+  const { fake } = await import('./fake-instance.js');
+  return { db: fake.db, dbAsUser: () => fake.db };
+});
 
 export const STAGES = [
   { id: 's-enriched', key: 'enriched', name: 'Leads Enriquecidos', position: 1, is_won: false },

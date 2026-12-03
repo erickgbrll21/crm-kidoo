@@ -9,6 +9,8 @@ const schema = z.object({
   PORT: z.coerce.number().default(4000),
   SUPABASE_URL: z.url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
+  /** Chave pública (anon/publishable) para validar sessão e leituras no papel do usuário. */
+  SUPABASE_ANON_KEY: z.string().min(20).optional(),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
   WEBHOOK_SECRET: z.string().min(24, 'WEBHOOK_SECRET deve ter ao menos 24 caracteres'),
   CRON_SECRET: z.string().min(24).optional(),

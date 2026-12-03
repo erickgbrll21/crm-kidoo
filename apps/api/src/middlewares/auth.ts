@@ -1,7 +1,7 @@
 import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import type { Request, RequestHandler } from 'express';
 import { can, type Permission, type Profile } from '@kidoo/shared';
-import { db } from '../config/supabase.js';
+import { db, dbAsUser } from '../config/supabase.js';
 import { env } from '../config/env.js';
 import { forbidden, HttpError } from '../utils/http.js';
 
@@ -99,8 +99,19 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
   const userId = await userIdFromAccessToken(token);
   if (!userId) throw new HttpError(401, 'session_expired', 'Sua sessão expirou. Entre novamente.');
 
-  const { data: profile } = await db.from('profiles').select('*').eq('id', userId).maybeSingle<Profile>();
-  if (!profile) throw forbidden('Perfil não encontrado');
+  // Preferir leitura no papel do usuário (RLS). service_role fica como fallback.
+  const userClient = dbAsUser(token);
+  let { data: profile, error: profileError } = await userClient
+    .from('profiles')
+    .select('*')
+    .eq('id', userId)
+    .maybeSingle<Profile>();
+  if (profileError || !profile) {
+    const admin = await db.from('profiles').select('*').eq('id', userId).maybeSingle<Profile>();
+    profile = admin.data;
+    profileError = admin.error;
+  }
+  if (profileError || !profile) throw forbidden('Perfil não encontrado');
   if (!profile.is_active) throw forbidden('Usuário desativado. Fale com um administrador.');
 
   if (cache.size > 1000) cache.clear();
