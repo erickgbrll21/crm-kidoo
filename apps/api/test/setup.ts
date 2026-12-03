@@ -10,7 +10,12 @@ process.env.ENABLE_SCHEDULER = 'false';
 
 vi.mock('../src/config/supabase.js', async () => {
   const { fake } = await import('./fake-instance.js');
-  return { db: fake.db, dbAsUser: () => fake.db };
+  return {
+    db: fake.db,
+    adminDb: fake.db,
+    dbAsUser: () => fake.db,
+    authStore: { enterWith: () => undefined, getStore: () => undefined },
+  };
 });
 
 export const STAGES = [

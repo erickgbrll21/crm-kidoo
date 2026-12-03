@@ -1,7 +1,7 @@
 import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import type { Request, RequestHandler } from 'express';
 import { can, type Permission, type Profile } from '@kidoo/shared';
-import { db, dbAsUser } from '../config/supabase.js';
+import { authStore, adminDb, db, dbAsUser } from '../config/supabase.js';
 import { env } from '../config/env.js';
 import { forbidden, HttpError } from '../utils/http.js';
 
@@ -41,7 +41,7 @@ async function userIdFromAccessToken(token: string): Promise<string | null> {
   const parts = token.split('.');
   // Tokens de teste / legado sem formato JWT: valida direto no Auth (ou mock).
   if (parts.length !== 3) {
-    const { data, error } = await db.auth.getUser(token);
+    const { data, error } = await adminDb.auth.getUser(token);
     if (error || !data.user) return null;
     return data.user.id;
   }
@@ -81,7 +81,7 @@ async function userIdFromAccessToken(token: string): Promise<string | null> {
     }
   }
 
-  const { data, error } = await db.auth.getUser(token);
+  const { data, error } = await adminDb.auth.getUser(token);
   if (error || !data.user) return null;
   return data.user.id;
 }
@@ -93,21 +93,23 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
   const hit = cache.get(token);
   if (hit && hit.until > Date.now()) {
     req.user = hit.profile;
+    authStore.enterWith({ token, client: dbAsUser(token) });
     return next();
   }
 
   const userId = await userIdFromAccessToken(token);
   if (!userId) throw new HttpError(401, 'session_expired', 'Sua sessão expirou. Entre novamente.');
 
-  // Preferir leitura no papel do usuário (RLS). service_role fica como fallback.
   const userClient = dbAsUser(token);
+  authStore.enterWith({ token, client: userClient });
+
   let { data: profile, error: profileError } = await userClient
     .from('profiles')
     .select('*')
     .eq('id', userId)
     .maybeSingle<Profile>();
   if (profileError || !profile) {
-    const admin = await db.from('profiles').select('*').eq('id', userId).maybeSingle<Profile>();
+    const admin = await adminDb.from('profiles').select('*').eq('id', userId).maybeSingle<Profile>();
     profile = admin.data;
     profileError = admin.error;
   }
